@@ -94,3 +94,7 @@ Dump database tidak menyertakan akun pengguna atau kata sandi bawaan. Setelah me
 4. **Isolasi Folder Upload:** Penambahan aturan `.htaccess` di direktori `assets/gambar/` dan `assets/foto/` untuk memblokir eksekusi skrip PHP backdoor.
 5. **Pencegahan Path Traversal & XSS:** Sanitasi parameter `$_GET['file']` pada halaman peninjauan bukti transfer (`admin/lihat_bukti.php`) dengan `basename()` dan `realpath()`.
 6. **Perlindungan Kredensial:** Pemisahan file credential email ke `config_mail.php` yang diabaikan oleh `.gitignore`.
+
+## Lisensi
+
+Proyek ini menggunakan lisensi MIT. Lihat file [LICENSE](LICENSE) untuk ketentuannya.
