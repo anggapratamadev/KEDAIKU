@@ -109,7 +109,7 @@ $detail = $stmtD->get_result();
           
           <div class="text-center border-bottom pb-4 mb-4">
               <h2 class="fw-bold text-velvet mb-1">☕ Kedaiku</h2>
-              <p class="text-muted mb-0">Jl. Bulurejo Jalan 12 Jombang</p>
+              <p class="text-muted mb-0">Jl. Bulurejo Jalan 12 Tuban</p>
               <h5 class="mt-3 fw-bold text-dark">NOTA PESANAN</h5>
               <p class="text-muted small mb-0">ID Pesanan: #<?php echo str_pad($id_pesanan, 5, '0', STR_PAD_LEFT); ?></p>
           </div>

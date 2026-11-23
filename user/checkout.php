@@ -194,8 +194,8 @@ foreach ($produkDipilih as $id) {
                             <div class="d-flex align-items-center">
                                 <i class="fa-solid fa-location-dot fs-3 me-3 text-danger"></i>
                                 <div>
-                                    <h6 class="fw-bold mb-1">Lokasi Toko Jombang:</h6>
-                                    <p class="mb-0 small">Jl. Bulurejo Jalan 12 Jombang, Jawa Timur.</p>
+                                    <h6 class="fw-bold mb-1">Lokasi Toko Tuban:</h6>
+                                    <p class="mb-0 small">Jl. Bulurejo Jalan 12 Tuban, Jawa Timur.</p>
                                 </div>
                             </div>
                         </div>

@@ -213,7 +213,7 @@ $status = strtolower(trim($order['status']));
                     <div class="pick-up-box p-3 mb-4 text-start">
                         <h6 class="fw-bold text-dark mb-1"><i class="fa-solid fa-location-dot me-2"></i> Langkah Selanjutnya:</h6>
                         <p class="small mb-0 text-dark">
-                            Silakan datang ke toko kami di <strong>Jl. Bulurejo Jalan 12 Jombang</strong> untuk mengambil pesanan Anda dengan menunjukkan Nota Digital yang bisa Anda unduh di bawah ini.
+                            Silakan datang ke toko kami di <strong>Jl. Bulurejo Jalan 12 Tuban</strong> untuk mengambil pesanan Anda dengan menunjukkan Nota Digital yang bisa Anda unduh di bawah ini.
                         </p>
                     </div>
 

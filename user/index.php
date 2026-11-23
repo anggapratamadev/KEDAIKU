@@ -10,7 +10,7 @@ unset($_SESSION['last_order_id']);
 
 <head>
     <meta charset="UTF-8">
-    <title>Kedaiku - Biji Kopi Premium Jombang</title>
+    <title>Kedaiku - Biji Kopi Premium Tuban</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="../assets/css/style.css">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
@@ -47,7 +47,7 @@ unset($_SESSION['last_order_id']);
             <div class="carousel-item">
                 <img src="../assets/gambar/Index2.jpg" class="d-block w-100" style="height:500px;object-fit:cover;">
                 <div class="carousel-caption">
-                    <h2 class="fw-bold text-white mb-3">Robusta Jombang Terbaik</h2>
+                    <h2 class="fw-bold text-white mb-3">Robusta Tuban Terbaik</h2>
                     <p class="text-white fs-5">Energi murni dari biji kopi pilihan hasil petani lokal terbaik.</p>
                 </div>
             </div>
@@ -87,7 +87,7 @@ unset($_SESSION['last_order_id']);
                 <div class="card feature-card p-4 shadow-sm h-100 border-0">
                     <i class="fa-solid fa-store fs-1 text-velvet mb-3"></i>
                     <h4 class="fw-bold">Pengambilan Cepat</h4>
-                    <p class="text-muted mb-0">Pesan lewat web, ambil di Jl. Bulurejo Jalan 12 Jombang.</p>
+                    <p class="text-muted mb-0">Pesan lewat web, ambil di Jl. Bulurejo Jalan 12 Tuban.</p>
                 </div>
             </div>
         </div>
@@ -149,7 +149,7 @@ unset($_SESSION['last_order_id']);
                 <div class="col-md-4">
                     <div class="testi-card">
                         <i class="fa-solid fa-quote-left fs-2 text-warning mb-3"></i>
-                        <p class="fst-italic text-white">"Kopi Arabica Jombang aromanya juara banget! Cocok buat nemenin pagi hari."</p>
+                        <p class="fst-italic text-white">"Kopi Arabica Tuban aromanya juara banget! Cocok buat nemenin pagi hari."</p>
                         <hr class="border-light opacity-25">
                         <h6 class="fw-bold mb-0 text-white">Zaidan</h6>
                         <small class="text-light opacity-75">Surabaya</small>
@@ -158,10 +158,10 @@ unset($_SESSION['last_order_id']);
                 <div class="col-md-4">
                     <div class="testi-card">
                         <i class="fa-solid fa-quote-left fs-2 text-warning mb-3"></i>
-                        <p class="fst-italic text-white">"Ambil di toko Jombang cepet banget, biji kopinya bener-bener fresh dan nikmat."</p>
+                        <p class="fst-italic text-white">"Ambil di toko Tuban cepet banget, biji kopinya bener-bener fresh dan nikmat."</p>
                         <hr class="border-light opacity-25">
                         <h6 class="fw-bold mb-0 text-white">Hasbul</h6>
-                        <small class="text-light opacity-75">Jombang</small>
+                        <small class="text-light opacity-75">Tuban</small>
                     </div>
                 </div>
                 <div class="col-md-4">
@@ -195,7 +195,7 @@ unset($_SESSION['last_order_id']);
         <div class="container text-center">
             <h2 class="mb-4 fw-bold">Tentang Kedaiku</h2>
             <p class="lead text-dark">
-                Toko Biji Kopi berdiri dengan misi mendukung petani lokal Indonesia khususnya di wilayah Jombang.
+                Toko Biji Kopi berdiri dengan misi mendukung petani lokal Indonesia khususnya di wilayah Tuban.
                 Kami percaya setiap biji kopi punya cerita dari kebun hingga ke cangkir Anda.
             </p>
         </div>

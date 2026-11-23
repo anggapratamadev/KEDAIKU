@@ -7,7 +7,7 @@ include '../koneksi.php'; // Koneksi ke database diaktifkan kembali
 
 <head>
     <meta charset="UTF-8">
-    <title>Katalog Produk - Kedaiku Jombang</title>
+    <title>Katalog Produk - Kedaiku Tuban</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="../assets/css/style.css">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
@@ -71,7 +71,7 @@ include '../koneksi.php'; // Koneksi ke database diaktifkan kembali
     <div class="promo-banner text-center shadow">
         <div class="container">
             <h1 class="text-white text-uppercase fw-bold mb-3">Koleksi Biji Kopi Premium</h1>
-            <p class="lead mb-0">Pesan online, ambil langsung di toko Jl. Bulurejo Jombang.</p>
+            <p class="lead mb-0">Pesan online, ambil langsung di toko Jl. Bulurejo Tuban.</p>
         </div>
     </div>
 
@@ -143,7 +143,7 @@ include '../koneksi.php'; // Koneksi ke database diaktifkan kembali
 
     <div class="py-4 text-center text-white mt-auto" style="background:#561c24;">
         <div class="container">
-            <p class="mb-0 fw-bold"><i class="fa-solid fa-location-dot me-2"></i> Pengambilan di Store: Jl. Bulurejo jalan 12 Jombang</p>
+            <p class="mb-0 fw-bold"><i class="fa-solid fa-location-dot me-2"></i> Pengambilan di Store: Jl. Bulurejo jalan 12 Tuban</p>
         </div>
     </div>
 
