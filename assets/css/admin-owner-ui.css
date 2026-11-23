@@ -1,0 +1,54 @@
+/* Penyelarasan tampilan halaman Admin dan Owner Kedaiku */
+:root{--kedaiku-wine:#561c24;--kedaiku-wine-hover:#6d2932;--kedaiku-cream:#f4f0ec;--kedaiku-text:#352729;--kedaiku-muted:#76686a;--kedaiku-card:#fff}
+body{font-family:'Poppins',sans-serif!important;background:var(--kedaiku-cream)!important;color:var(--kedaiku-text)}
+.navbar,.navbar-custom{background:var(--kedaiku-wine)!important;min-height:76px;padding-top:10px!important;padding-bottom:10px!important;box-shadow:0 3px 12px rgba(40,10,15,.12)}
+.navbar .container,.navbar .container-fluid{gap:16px;flex-wrap:wrap}
+.navbar-custom{width:100%;z-index:1030}
+.navbar-collapse{min-width:0}
+.navbar-nav{flex-wrap:wrap;justify-content:flex-end}
+.navbar .nav-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.navbar .nav-link.active{background:rgba(255,255,255,.16)}
+.navbar .nav-logout{color:#ffe0a3!important;font-weight:700}
+.navbar-toggler{flex-shrink:0;min-width:44px;min-height:40px}
+.navbar-brand{color:#fff!important;display:flex;align-items:center;gap:12px;font-weight:700!important;white-space:nowrap}
+.navbar-brand img{height:40px;width:auto;object-fit:contain}
+.navbar-nav{align-items:center;gap:6px}
+.navbar .nav-link{color:#fff!important;padding:10px 13px!important;border-radius:9px;font-weight:500;transition:background .18s ease,color .18s ease}
+.navbar .nav-link:hover,.navbar .nav-link:focus,.navbar .nav-link.active{background:rgba(255,255,255,.13);color:#fff!important}
+.navbar .nav-link.text-warning{color:#ffe0a3!important}
+.navbar-toggler{border-color:rgba(255,255,255,.55)!important}.navbar-toggler:focus{box-shadow:0 0 0 .2rem rgba(255,255,255,.18)}
+.page,main.container,main.container-fluid,.container.page{color:var(--kedaiku-text)}
+.panel,.stat,.card,.table-responsive,.product-container,.products-container{border-radius:16px}
+.panel,.stat,.card{background:var(--kedaiku-card);box-shadow:0 6px 24px rgba(0,0,0,.045)}
+h1,h2,h3,h4,h5,.admin-title{color:var(--kedaiku-wine);font-weight:700}
+.btn-primary,.btn-dark,.btn-kedaiku{background-color:var(--kedaiku-wine)!important;border-color:var(--kedaiku-wine)!important}
+.btn-primary:hover,.btn-dark:hover,.btn-kedaiku:hover{background-color:var(--kedaiku-wine-hover)!important;border-color:var(--kedaiku-wine-hover)!important}
+.form-control,.form-select{border-radius:8px;border-color:#dce0e5;min-height:39px}
+.form-control:focus,.form-select:focus{border-color:#9b6870;box-shadow:0 0 0 .2rem rgba(86,28,36,.12)}
+.table thead th{color:#786568;font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}
+@media(max-width:991.98px){.navbar-nav{align-items:stretch;justify-content:flex-start;padding-top:10px;gap:3px}.navbar .nav-link{display:flex;width:100%;justify-content:flex-start;padding:10px 12px!important;white-space:normal}.navbar-brand{white-space:normal}.navbar-collapse{flex-basis:100%;width:100%}}
+@media(min-width:992px) and (max-width:1200px){.navbar .nav-link{padding:8px 9px!important;font-size:.92rem}.navbar-nav{gap:2px}}
+
+/* Penyamaan akhir layout Owner dengan navbar dan lebar konten Admin */
+.navbar-custom { min-height: 90px; }
+.navbar .container-fluid { width:100%; }
+.navbar-brand img { height:40px; width:40px; object-fit:contain; border-radius:4px; }
+.owner-page, .page { width:100%; max-width:none !important; margin:24px auto !important; padding-left:clamp(16px, 3.1vw, 52px) !important; padding-right:clamp(16px, 3.1vw, 52px) !important; box-sizing:border-box; }
+.owner-page > :first-child, .page > :first-child { margin-top:0; }
+.navbar-nav { flex-wrap:wrap; }
+.navbar .nav-link { min-height:42px; }
+@media (min-width:992px) {
+  .navbar .container-fluid { flex-wrap:nowrap; }
+  .navbar-collapse { flex-grow:1; }
+  .navbar-nav { flex-direction:row; flex-wrap:wrap; justify-content:flex-end; }
+}
+@media (max-width:1199.98px) and (min-width:992px) {
+  .navbar-brand { font-size:.98rem; }
+  .navbar .nav-link { font-size:.82rem; padding:8px 9px !important; }
+}
+@media (max-width:991.98px) {
+  .navbar .container-fluid { flex-wrap:wrap; }
+  .navbar-collapse { flex-basis:100%; }
+  .navbar-nav { align-items:stretch; }
+  .navbar .nav-link { width:100%; }
+}

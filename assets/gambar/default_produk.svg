@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" role="img" aria-labelledby="title desc">
+  <title id="title">Foto produk belum tersedia</title>
+  <desc id="desc">Ilustrasi cangkir kopi dengan biji kopi di latar berwarna krem.</desc>
+  <rect width="640" height="480" rx="28" fill="#f4eee6"/>
+  <ellipse cx="320" cy="368" rx="180" ry="24" fill="#d8c8b5"/>
+  <path d="M190 178h230v145a76 76 0 0 1-76 76h-78a76 76 0 0 1-76-76z" fill="#fffaf3" stroke="#561c24" stroke-width="15"/>
+  <path d="M420 210h28a58 58 0 0 1 0 116h-31" fill="none" stroke="#561c24" stroke-width="15"/>
+  <path d="M248 151c-20-26 19-37 0-64m70 64c-20-26 19-37 0-64m70 64c-20-26 19-37 0-64" fill="none" stroke="#9c7562" stroke-linecap="round" stroke-width="12"/>
+  <path d="M252 355c-21-11-23-38-3-53 19-14 38-2 42 18 3 17-10 34-39 35zm86-1c-18-14-15-41 7-52 21-10 38 4 38 25 0 17-16 32-45 27z" fill="#8b5e3c"/>
+  <path d="M263 316c10 5 15 15 15 26m73-25c10 6 15 16 14 27" fill="none" stroke="#f4eee6" stroke-linecap="round" stroke-width="5"/>
+</svg>
