@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/session_bootstrap.php';
 include '../koneksi.php'; // Koneksi ke database diaktifkan kembali
 ?>
 <!DOCTYPE html>
@@ -71,7 +71,7 @@ include '../koneksi.php'; // Koneksi ke database diaktifkan kembali
     <div class="promo-banner text-center shadow">
         <div class="container">
             <h1 class="text-white text-uppercase fw-bold mb-3">Koleksi Biji Kopi Premium</h1>
-            <p class="lead mb-0">Pesan online, ambil langsung di toko Jl. Bulurejo Tuban.</p>
+            <p class="lead mb-0">Pesan online untuk Pickup di toko Tuban atau Delivery ke alamat Anda.</p>
         </div>
     </div>
 

@@ -6,7 +6,7 @@ require '../assets/vendor/PHPMailer/src/Exception.php';
 require '../assets/vendor/PHPMailer/src/PHPMailer.php';
 require '../assets/vendor/PHPMailer/src/SMTP.php';
 include '../koneksi.php';
-session_start();
+require_once __DIR__ . '/../includes/session_bootstrap.php';
 require_once __DIR__ . '/../includes/security.php';
 
 $mailConfig = file_exists(__DIR__ . '/../config_mail.php')

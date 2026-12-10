@@ -1,28 +1,42 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/session_bootstrap.php';
 require_once __DIR__ . '/../includes/security.php';
+require_once __DIR__ . '/../includes/wilayah.php';
 include '../koneksi.php';
 
-if (!isset($_SESSION['username'])) {
+if (!isset($_SESSION['username']) || ($_SESSION['role'] ?? '') !== 'user') {
     header("Location: login.php");
     exit();
 }
 
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $username_lama = $_SESSION['username'];
-    $username_baru = trim($_POST['username'] ?? '');
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_valid_csrf();
+    $userId = (int)($_SESSION['user_id'] ?? 0);
+    $usernameBaru = trim($_POST['username'] ?? '');
+    $email = trim($_POST['email'] ?? '');
     $telp = trim($_POST['telp'] ?? '');
-    
-    // Ambil data lama untuk foto
-    $stmt = $koneksi->prepare("SELECT foto FROM users WHERE username = ?");
-    $stmt->bind_param("s", $username_lama);
+    $provinsi = trim($_POST['provinsi'] ?? '');
+    $kota = trim($_POST['kota'] ?? '');
+    $alamat = trim($_POST['alamat'] ?? '');
+
+    if ($usernameBaru === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        header("Location: profil.php?status=error");
+        exit();
+    }
+
+    if (($provinsi !== '' || $kota !== '') && !is_valid_wilayah($provinsi, $kota)) {
+        header("Location: profil.php?status=invalid_wilayah");
+        exit();
+    }
+
+    $stmt = $koneksi->prepare("SELECT foto FROM users WHERE id = ?");
+    $stmt->bind_param("i", $userId);
     $stmt->execute();
-    $data_lama = $stmt->get_result()->fetch_assoc();
+    $dataLama = $stmt->get_result()->fetch_assoc();
     $stmt->close();
 
-    $nama_foto = $data_lama['foto'] ?? 'default.png';
+    $namaFoto = $dataLama['foto'] ?? 'default.png';
 
-    // Cek jika ada upload foto baru
     if (isset($_FILES['foto']) && $_FILES['foto']['error'] === UPLOAD_ERR_OK) {
         $allowed = ['jpg', 'jpeg', 'png', 'webp'];
         $ext = strtolower(pathinfo($_FILES['foto']['name'], PATHINFO_EXTENSION));
@@ -31,23 +45,27 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         finfo_close($finfo);
 
         if (in_array($ext, $allowed) && in_array($mime, ['image/jpeg', 'image/png', 'image/webp'])) {
-            $nama_foto = time() . "_" . bin2hex(random_bytes(4)) . "." . $ext;
+            $namaFoto = time() . "_" . bin2hex(random_bytes(4)) . "." . $ext;
             $uploadDir = "../assets/foto/";
             if (!is_dir($uploadDir)) {
                 mkdir($uploadDir, 0755, true);
             }
-            move_uploaded_file($_FILES['foto']['tmp_name'], $uploadDir . $nama_foto);
+            move_uploaded_file($_FILES['foto']['tmp_name'], $uploadDir . $namaFoto);
         }
     }
 
-    $stmtUp = $koneksi->prepare("UPDATE users SET username = ?, telp = ?, foto = ? WHERE username = ?");
-    $stmtUp->bind_param("ssss", $username_baru, $telp, $nama_foto, $username_lama);
-    
-    if ($stmtUp->execute()) {
-        $_SESSION['username'] = $username_baru;
+    try {
+        $stmtUp = $koneksi->prepare("UPDATE users SET username = ?, email = ?, telp = ?, provinsi = ?, kota = ?, alamat = ?, foto = ? WHERE id = ?");
+        $stmtUp->bind_param("sssssssi", $usernameBaru, $email, $telp, $provinsi, $kota, $alamat, $namaFoto, $userId);
+        $stmtUp->execute();
+        $stmtUp->close();
+
+        $_SESSION['username'] = $usernameBaru;
+        $_SESSION['foto'] = $namaFoto;
         header("Location: profil.php?status=success");
         exit();
-    } else {
+    } catch (mysqli_sql_exception $e) {
+        error_log('Gagal update profil: ' . $e->getMessage());
         header("Location: profil.php?status=error");
         exit();
     }

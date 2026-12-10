@@ -1,12 +1,17 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/session_bootstrap.php';
+require_once __DIR__ . '/../includes/security.php';
+require_once __DIR__ . '/../includes/wilayah.php';
+require_once __DIR__ . '/../includes/order_lifecycle.php';
 include '../koneksi.php';
 
 // Jika belum login, paksa kembali ke halaman login
-if (!isset($_SESSION['username'])) {
+if (!isset($_SESSION['username']) || ($_SESSION['role'] ?? '') !== 'user') {
     header("Location: login.php");
     exit();
 }
+
+auto_selesaikan_pesanan($koneksi);
 
 // Ambil nama user yang sedang login untuk memfilter pesanan
 $user_id_login = (int)($_SESSION['user_id'] ?? 0);
@@ -93,14 +98,19 @@ $user_id_login = (int)($_SESSION['user_id'] ?? 0);
 
             <div class="col-md-9">
                 <h4 class="fw-bold text-velvet mb-4">RIWAYAT PESANAN SAYA</h4>
+                <?php if (isset($_GET['pesan']) && $_GET['pesan'] === 'selesai') { ?>
+                    <div class="alert alert-success fw-bold">
+                        <i class="fa-solid fa-circle-check me-1"></i> Pesanan berhasil dikonfirmasi selesai.
+                    </div>
+                <?php } ?>
                 
                 <?php
-                // Mengambil data dari tabel pesanan_header milik user yang login
-                // (Menggunakan filter 'nama' sesuai dengan kode nota.php sebelumnya)
+                // Ambil hanya pesanan yang terhubung ke akun yang sedang login.
                 $stmtPesanan = $koneksi->prepare('SELECT * FROM pesanan_header WHERE user_id = ? ORDER BY id DESC');
                 $stmtPesanan->bind_param('i', $user_id_login);
                 $stmtPesanan->execute();
                 $query_pesanan = $stmtPesanan->get_result();
+                $pesananLamaBelumTertaut = false;
 
                 if ($query_pesanan->num_rows > 0) {
                     while ($row = $query_pesanan->fetch_assoc()) {
@@ -114,17 +124,33 @@ $user_id_login = (int)($_SESSION['user_id'] ?? 0);
                         $detail = $query_detail->fetch_assoc();
                         
                         // Cek status pesanan (default 'Diproses' jika belum ada field status)
-                        $status = $row['status'] ?? 'pending';
+                        $status = strtolower(trim((string)($row['status'] ?? 'pending')));
+                        $pengambilan = strtolower(trim((string)($row['pengambilan'] ?? '')));
+                        if ($status === 'lunas') {
+                            $status = 'diproses';
+                        }
 
-                        if ($status == 'lunas') {
-                            $warna_status = 'text-success';
-                            $label_status = 'Lunas';
-                        } elseif ($status == 'ditolak') {
-                            $warna_status = 'text-danger';
-                            $label_status = 'Ditolak';
-                        } else {
+                        if ($status === 'pending') {
                             $warna_status = 'text-warning';
-                            $label_status = 'Menunggu Verifikasi';
+                            $label_status = 'Menunggu Verifikasi Pembayaran';
+                        } elseif ($status === 'diproses' && $pengambilan === 'dikirim') {
+                            $warna_status = 'text-info';
+                            $label_status = 'Pesanan Sedang Dikirim';
+                        } elseif ($status === 'diproses' && $pengambilan === 'diambil') {
+                            $warna_status = 'text-primary';
+                            $label_status = 'Pesanan Sudah Diserahkan';
+                        } elseif ($status === 'diproses') {
+                            $warna_status = 'text-success';
+                            $label_status = 'Pembayaran Terverifikasi - Diproses';
+                        } elseif ($status === 'selesai') {
+                            $warna_status = 'text-success';
+                            $label_status = 'Pesanan Selesai';
+                        } elseif ($status === 'dibatalkan') {
+                            $warna_status = 'text-danger';
+                            $label_status = 'Pesanan Dibatalkan';
+                        } else {
+                            $warna_status = 'text-secondary';
+                            $label_status = ucwords(str_replace('_', ' ', $status));
                         }
                 ?>
                     <div class="card card-pesanan">
@@ -152,14 +178,38 @@ $user_id_login = (int)($_SESSION['user_id'] ?? 0);
                                         }
                                         ?>
                                     </h5>
-                                    <p class="text-muted small mb-1">Metode: <span class="badge bg-secondary"><?php echo $row['pembayaran']; ?></span></p>
+                                    <p class="text-muted small mb-1">
+                                        Metode: <span class="badge bg-secondary"><?php echo h($row['pembayaran']); ?></span>
+                                        <?php if (($row['metode_pengambilan'] ?? 'pickup') === 'delivery'): ?>
+                                            <span class="badge bg-info text-dark ms-1"><i class="fa-solid fa-truck-fast me-1"></i>Delivery</span>
+                                        <?php else: ?>
+                                            <span class="badge bg-warning text-dark ms-1"><i class="fa-solid fa-store me-1"></i>Pickup</span>
+                                        <?php endif; ?>
+                                    </p>
+                                    <?php if (($row['metode_pengambilan'] ?? 'pickup') === 'delivery'): ?>
+                                        <p class="text-muted small mb-1"><i class="fa-solid fa-location-dot me-1"></i> <?php echo h(format_alamat_lengkap($row['alamat_tujuan'] ?? '', $row['kota_tujuan'] ?? '', $row['provinsi_tujuan'] ?? '')); ?></p>
+                                    <?php elseif (!empty($row['waktu_pickup'])): ?>
+                                        <p class="text-muted small mb-1"><i class="fa-regular fa-clock me-1"></i> Pickup: <?php echo h($row['waktu_pickup']); ?></p>
+                                    <?php endif; ?>
                                     <p class="text-muted small mb-2">ID Transaksi: #<?php echo str_pad($id_pesanan, 5, '0', STR_PAD_LEFT); ?></p>
                                     <h6 class="fw-bold text-velvet">Total: Rp <?php echo number_format($row['total'], 0, ',', '.'); ?></h6>
                                 </div>
                                 
                                 <div class="col-md-3 text-md-end text-center mt-3 mt-md-0 d-flex flex-column gap-2">
 
-                                    <?php if ($status == 'lunas') { ?>
+                                    <?php if ($status === 'diproses' && in_array($pengambilan, ['dikirim', 'diambil'], true)) { ?>
+                                        <form method="post" action="konfirmasi_selesai.php" onsubmit="return confirm('Konfirmasi pesanan sudah <?php echo $pengambilan === 'dikirim' ? 'diterima' : 'diambil'; ?>?');">
+                                            <?php echo csrf_field(); ?>
+                                            <input type="hidden" name="id" value="<?php echo (int)$id_pesanan; ?>">
+                                            <button type="submit" class="btn btn-success w-100 fw-bold">
+                                                <i class="fa-solid fa-circle-check me-1"></i>
+                                                <?php echo $pengambilan === 'dikirim' ? 'Pesanan Sudah Sampai' : 'Pesanan Sudah Diambil'; ?>
+                                            </button>
+                                        </form>
+                                        <a href="nota.php?id=<?php echo $id_pesanan; ?>" class="btn btn-outline-secondary w-100 fw-bold">
+                                            <i class="fa-solid fa-receipt me-1"></i> Lihat Nota
+                                        </a>
+                                    <?php } elseif ($status === 'selesai' || $status === 'diproses') { ?>
                                         <a href="nota.php?id=<?php echo $id_pesanan; ?>" class="btn btn-outline-secondary w-100 fw-bold">
                                             <i class="fa-solid fa-receipt me-1"></i> Lihat Nota
                                         </a>
@@ -178,7 +228,14 @@ $user_id_login = (int)($_SESSION['user_id'] ?? 0);
                 <?php 
                     } // Tutup while
                 } else { 
+                    $pesananLama = $koneksi->query('SELECT COUNT(*) AS total FROM pesanan_header WHERE user_id IS NULL')->fetch_assoc();
+                    $pesananLamaBelumTertaut = (int)($pesananLama['total'] ?? 0) > 0;
                 ?>
+                    <?php if ($pesananLamaBelumTertaut) { ?>
+                        <div class="alert alert-warning">
+                            Pesanan lama masih tersimpan, tetapi belum terhubung ke akun. Hubungi admin untuk verifikasi; pesanan tidak ditautkan otomatis demi menjaga privasi.
+                        </div>
+                    <?php } ?>
                     <div class="alert text-center py-5 border-0 shadow-sm" style="background-color: #fff; color: #561c24;">
                         <i class="fa-solid fa-basket-shopping fs-1 mb-3 text-muted"></i>
                         <h5 class="fw-bold">Belum Ada Pesanan</h5>

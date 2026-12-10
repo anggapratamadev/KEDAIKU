@@ -1,20 +1,24 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/session_bootstrap.php';
 require_once __DIR__ . '/../includes/security.php';
+require_once __DIR__ . '/../includes/wilayah.php';
+require_once __DIR__ . '/../includes/order_lifecycle.php';
 include '../koneksi.php';
 
 // Proteksi: hanya admin boleh masuk
 if (!isset($_SESSION['username']) || $_SESSION['role'] != 'admin') {
-    header("Location: ../user/login.php");
+    header("Location: login.php");
     exit;
 }
+
+auto_selesaikan_pesanan($koneksi);
 
 // ==========================================
 // 📊 BAGIAN QUERY UNTUK STATISTIK DASHBOARD
 // ==========================================
 
 // 1. Total Pendapatan (Hanya yang Lunas)
-$q_pendapatan = $koneksi->query("SELECT SUM(total) as total_pendapatan FROM pesanan_header WHERE status='lunas'");
+$q_pendapatan = $koneksi->query("SELECT SUM(total) as total_pendapatan FROM pesanan_header WHERE status IN ('diproses','dikirim','diambil','selesai')");
 $d_pendapatan = $q_pendapatan->fetch_assoc();
 $total_pendapatan = $d_pendapatan['total_pendapatan'] ? $d_pendapatan['total_pendapatan'] : 0;
 
@@ -32,7 +36,7 @@ $q_terlaris = $koneksi->query("
     FROM pesanan_detail pd 
     JOIN pesanan_header ph ON pd.id_pesanan = ph.id 
     JOIN produk p ON pd.produk_id = p.id 
-    WHERE ph.status = 'lunas' 
+    WHERE ph.status IN ('diproses','dikirim','diambil','selesai')
     GROUP BY pd.produk_id 
     ORDER BY total_terjual DESC 
     LIMIT 1
@@ -128,7 +132,7 @@ $nama_terlaris = $terlaris ? $terlaris['nama'] : "Belum ada data";
         }
         .btn-action:hover { transform: translateY(-2px); }
     </style>
-    <link rel="stylesheet" href="../assets/css/admin-owner-ui.css?v=5">
+    <link rel="stylesheet" href="../assets/css/admin-owner-ui.css?v=8">
 </head>
 
 <body>
@@ -146,7 +150,8 @@ $nama_terlaris = $terlaris ? $terlaris['nama'] : "Belum ada data";
                     <li class="nav-item"><a class="nav-link active" href="admin.php">Pesanan</a></li>
                     <li class="nav-item"><a class="nav-link" href="kelola_produk.php">Daftar Produk</a></li>
                     <li class="nav-item"><a class="nav-link" href="gudang.php">Gudang</a></li>
-                    <li class="nav-item"><a class="nav-link text-warning fw-bold" href="../user/logout.php">Logout</a></li>
+                    <li class="nav-item"><a class="nav-link" href="jadwal_absensi.php">Jadwal &amp; Absensi</a></li>
+                    <li class="nav-item"><a class="nav-link text-warning fw-bold" href="logout.php">Logout</a></li>
                 </ul>
             </div>
         </div>
@@ -239,12 +244,23 @@ $nama_terlaris = $terlaris ? $terlaris['nama'] : "Belum ada data";
                             while ($row = $query->fetch_assoc()) {
                                 $status = strtolower(trim($row['status']));
                                 
-                                if ($status == 'lunas') {
-                                    $badge = '<span class="badge badge-custom bg-success rounded-pill"><i class="fa-solid fa-check-circle me-1"></i> Lunas</span>';
+                                $pengambilan = strtolower(trim((string)($row['pengambilan'] ?? '')));
+                                if ($status == 'pending') {
+                                    $badge = '<span class="badge badge-custom bg-warning text-dark rounded-pill"><i class="fa-solid fa-clock me-1"></i> Menunggu Verifikasi</span>';
+                                } elseif ($status == 'diproses') {
+                                    if ($pengambilan === 'dikirim') {
+                                        $badge = '<span class="badge badge-custom bg-info text-dark rounded-pill"><i class="fa-solid fa-truck-fast me-1"></i> Sedang Dikirim</span>';
+                                    } elseif ($pengambilan === 'diambil') {
+                                        $badge = '<span class="badge badge-custom bg-primary rounded-pill"><i class="fa-solid fa-hand-holding-hand me-1"></i> Sudah Diserahkan</span>';
+                                    } else {
+                                        $badge = '<span class="badge badge-custom bg-success rounded-pill"><i class="fa-solid fa-gears me-1"></i> Diproses</span>';
+                                    }
+                                } elseif ($status == 'selesai') {
+                                    $badge = '<span class="badge badge-custom bg-success rounded-pill"><i class="fa-solid fa-circle-check me-1"></i> Selesai</span>';
                                 } elseif ($status == 'dibatalkan') {
                                     $badge = '<span class="badge badge-custom bg-danger rounded-pill"><i class="fa-solid fa-times-circle me-1"></i> Batal</span>';
                                 } else {
-                                    $badge = '<span class="badge badge-custom bg-warning text-dark rounded-pill"><i class="fa-solid fa-clock me-1"></i> Pending</span>';
+                                    $badge = '<span class="badge badge-custom bg-secondary rounded-pill">' . htmlspecialchars(ucwords(str_replace('_', ' ', $status))) . '</span>';
                                 }
                         ?>
                                 <tr>
@@ -254,7 +270,22 @@ $nama_terlaris = $terlaris ? $terlaris['nama'] : "Belum ada data";
                                         <div class="text-muted small"><i class="fa-regular fa-calendar me-1"></i> <?php echo date('d M Y, H:i', strtotime($row['tanggal'])); ?></div>
                                         <div class="text-muted small mt-1">
                                             <span class="badge bg-light text-dark border"><i class="fa-solid fa-money-bill-wave text-success me-1"></i> <?php echo strtoupper(htmlspecialchars($row['pembayaran'])); ?></span>
+                                            <?php $metodeAmbil = $row['metode_pengambilan'] ?? 'pickup'; ?>
+                                            <?php if ($metodeAmbil === 'delivery'): ?>
+                                                <span class="badge bg-info text-dark ms-1"><i class="fa-solid fa-truck-fast me-1"></i> Delivery</span>
+                                            <?php else: ?>
+                                                <span class="badge bg-warning text-dark ms-1"><i class="fa-solid fa-store me-1"></i> Pickup</span>
+                                            <?php endif; ?>
                                         </div>
+                                        <?php if ($metodeAmbil === 'delivery'): ?>
+                                            <div class="text-muted small mt-1 text-wrap" style="max-width: 240px;">
+                                                <i class="fa-solid fa-location-dot text-danger me-1"></i><?php echo h(format_alamat_lengkap($row['alamat_tujuan'] ?? '', $row['kota_tujuan'] ?? '', $row['provinsi_tujuan'] ?? '')); ?>
+                                            </div>
+                                        <?php elseif (!empty($row['waktu_pickup'])): ?>
+                                            <div class="text-muted small mt-1">
+                                                <i class="fa-regular fa-clock me-1"></i><?php echo h($row['waktu_pickup']); ?>
+                                            </div>
+                                        <?php endif; ?>
                                     </td>
                                     <td>
                                         <div class="order-items-box d-inline-block">
@@ -274,32 +305,34 @@ $nama_terlaris = $terlaris ? $terlaris['nama'] : "Belum ada data";
                                     <td>
                                         <div class="fw-bold text-danger fs-6">Rp <?php echo number_format($row['total'], 0, ',', '.'); ?></div>
                                         <a href="lihat_bukti.php?file=<?php echo $row['bukti']; ?>" target="_blank" class="text-decoration-none small text-primary fw-medium mt-1 d-inline-block">
-                                            <i class="fa-solid fa-paperclip"></i> Cek Bukti Transfer
+                                            <i class="fa-solid fa-paperclip"></i> Cek Bukti Pembayaran
                                         </a>
                                     </td>
                                     <td class="text-center"><?php echo $badge; ?></td>
                                     <td class="text-center">
                                         <div class="d-flex gap-1 justify-content-center">
-                                        <?php if ($status == 'lunas') { ?>
+                                        <?php if ($status == 'diproses' && $pengambilan === '') { ?>
                                             <form method="post" action="batal_pesanan.php" onsubmit="return confirm('Batalkan pesanan ini?');
                                         "><input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>"><input type="hidden" name="id" value="<?php echo (int)$row['id']; ?>"><button class="btn btn-outline-danger btn-action rounded-pill"><i class="fa-solid fa-xmark"></i> Batal</button></form>
-                                        <?php } elseif ($status == 'dibatalkan') { ?>
-                                            <form method="post" action="verifikasi_pesanan.php" onsubmit="return confirm('Verifikasi ulang pesanan ini?');"><input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>"><input type="hidden" name="id" value="<?php echo (int)$row['id']; ?>"><button class="btn btn-outline-success btn-action rounded-pill"><i class="fa-solid fa-check"></i> Verif Ulang</button></form>
-                                        <?php } else { ?>
+                                        <?php } elseif ($status == 'pending') { ?>
                                             <form method="post" action="verifikasi_pesanan.php" onsubmit="return confirm('Verifikasi pesanan ini?');"><input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>"><input type="hidden" name="id" value="<?php echo (int)$row['id']; ?>"><button class="btn btn-success btn-action rounded-pill shadow-sm"><i class="fa-solid fa-check"></i> Verifikasi</button></form>
                                             <form method="post" action="batal_pesanan.php" onsubmit="return confirm('Batalkan pesanan ini?');"><input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>"><input type="hidden" name="id" value="<?php echo (int)$row['id']; ?>"><button class="btn btn-outline-danger btn-action rounded-pill"><i class="fa-solid fa-xmark"></i></button></form>
                                         <?php } ?>
                                         </div>
                                     </td>
                                     <td class="text-center">
-                                        <?php if ($row['status'] == 'lunas') { ?>
+                                        <?php if ($status == 'diproses') { ?>
                                             <?php 
-                                            $status_pengambilan = isset($row['pengambilan']) ? $row['pengambilan'] : '';
-                                            if ($status_pengambilan == 'diambil') { ?>
-                                                <span class="text-success fw-bold small"><i class="fa-solid fa-check-double"></i> Selesai</span>
+                                            if ($pengambilan == 'diambil' || $pengambilan == 'dikirim') { ?>
+                                                <span class="text-success fw-bold small"><i class="fa-solid fa-check-double"></i> <?php echo $metodeAmbil === 'delivery' ? 'Dikirim' : 'Diambil'; ?></span>
                                             <?php } else { ?>
-                                                <form method="post" action="ambil_pesanan.php" onsubmit="return confirm('Tandai pesanan ini sudah diambil?');"><input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>"><input type="hidden" name="id" value="<?php echo (int)$row['id']; ?>"><button class="btn btn-primary btn-action rounded-pill shadow-sm"><i class="fa-solid fa-hand-holding-hand me-1"></i> Serahkan</button></form>
+                                                <form method="post" action="ambil_pesanan.php" onsubmit="return confirm('<?php echo $metodeAmbil === 'delivery' ? 'Tandai pesanan ini sudah dikirim?' : 'Tandai pesanan ini sudah diambil?'; ?>');"><input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>"><input type="hidden" name="id" value="<?php echo (int)$row['id']; ?>"><button class="btn btn-primary btn-action rounded-pill shadow-sm"><i class="fa-solid <?php echo $metodeAmbil === 'delivery' ? 'fa-truck-fast' : 'fa-hand-holding-hand'; ?> me-1"></i> <?php echo $metodeAmbil === 'delivery' ? 'Kirim' : 'Serahkan'; ?></button></form>
                                             <?php } ?>
+                                        <?php } elseif ($status == 'selesai') { ?>
+                                            <span class="text-success fw-bold small">
+                                                <i class="fa-solid fa-check-double"></i>
+                                                <?php echo $metodeAmbil === 'delivery' ? 'Diterima' : 'Diambil · Selesai'; ?>
+                                            </span>
                                         <?php } else { ?>
                                             <span class="text-muted small">-</span>
                                         <?php } ?>

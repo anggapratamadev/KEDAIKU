@@ -1,13 +1,27 @@
 <?php 
-session_start();
+require_once __DIR__ . '/../includes/session_bootstrap.php';
 require_once __DIR__ . '/../includes/security.php';
+require_once __DIR__ . '/../includes/wilayah.php';
 include '../koneksi.php'; 
 
-// Jika belum login, arahkan ke login
-if (!isset($_SESSION['username'])) {
+// Jika belum login sebagai user/pelanggan, arahkan ke login
+if (!isset($_SESSION['username']) || ($_SESSION['role'] ?? '') !== 'user') {
     header("Location: login.php");
     exit();
 } 
+
+$userId = (int)($_SESSION['user_id'] ?? 0);
+$stmtUser = $koneksi->prepare('SELECT username, nama_lengkap, email, provinsi, kota, alamat FROM users WHERE id = ? LIMIT 1');
+$stmtUser->bind_param('i', $userId);
+$stmtUser->execute();
+$userData = $stmtUser->get_result()->fetch_assoc() ?: [];
+$stmtUser->close();
+
+$autoNama = trim((string)($userData['nama_lengkap'] ?? '')) !== '' ? $userData['nama_lengkap'] : ($_SESSION['username'] ?? '');
+$autoEmail = (string)($userData['email'] ?? '');
+$autoProvinsi = trim((string)($userData['provinsi'] ?? '')) !== '' ? (string)$userData['provinsi'] : 'Jawa Timur';
+$autoKota = trim((string)($userData['kota'] ?? '')) !== '' ? (string)$userData['kota'] : 'Kab. Tuban';
+$autoAlamat = (string)($userData['alamat'] ?? '');
 
 $produkDipilih = isset($_POST['produk_id']) ? $_POST['produk_id'] : [];
 $jumlahDipilih = isset($_POST['jumlah']) ? $_POST['jumlah'] : [];
@@ -145,10 +159,39 @@ foreach ($produkDipilih as $id) {
             border-color: #561c24;
         }
 
+        .pickup-option {
+            border-radius: 12px;
+            border: 2px solid #e8d8c4;
+            cursor: pointer;
+            transition: 0.25s;
+            background: #fff;
+        }
+
+        .pickup-option:hover {
+            border-color: #6d2932;
+        }
+
+        .pickup-option.active {
+            background: #fdf5e6;
+            border-color: #561c24;
+            box-shadow: 0 4px 14px rgba(86, 28, 36, 0.14);
+        }
+
         .box-pembayaran {
             border-radius: 10px;
             padding: 20px;
             background-color: #f8f9fa;
+        }
+
+        #ewallet_section .qris-image {
+            width: 280px;
+            max-width: 100%;
+            height: 395px;
+            max-height: 395px;
+            object-fit: contain;
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
         }
     </style>
 </head>
@@ -190,16 +233,6 @@ foreach ($produkDipilih as $id) {
                             </li>
                         </ul>
 
-                        <div class="alert border-0 shadow-sm mb-4" style="background-color: #fdf5e6; color: #561c24; border-radius: 10px;">
-                            <div class="d-flex align-items-center">
-                                <i class="fa-solid fa-location-dot fs-3 me-3 text-danger"></i>
-                                <div>
-                                    <h6 class="fw-bold mb-1">Lokasi Toko Tuban:</h6>
-                                    <p class="mb-0 small">Jl. Bulurejo Jalan 12 Tuban, Jawa Timur.</p>
-                                </div>
-                            </div>
-                        </div>
-
                         <form method="post" action="proses_pesanan.php" enctype="multipart/form-data" id="formCheckout">
                             <?php echo csrf_field(); ?>
                             <?php foreach ($daftarProduk as $p) { ?>
@@ -210,12 +243,85 @@ foreach ($produkDipilih as $id) {
 
                             <div class="row">
                                 <div class="col-md-6 mb-3">
-                                    <label class="form-label">Nama Pengambil</label>
-                                    <input type="text" name="nama" class="form-control" value="<?php echo htmlspecialchars($_SESSION['username'], ENT_QUOTES, 'UTF-8'); ?>" required>
+                                    <label class="form-label">Nama Pemesan / Penerima</label>
+                                    <input type="text" name="nama" class="form-control" value="<?php echo h($autoNama); ?>" required>
                                 </div>
-                                <div class="col-md-6 mb-4">
+                                <div class="col-md-6 mb-3">
                                     <label class="form-label">Email Konfirmasi</label>
-                                    <input type="email" name="email" class="form-control" placeholder="email@gmail.com" required>
+                                    <input type="email" name="email" class="form-control" value="<?php echo h($autoEmail); ?>" placeholder="email@gmail.com" required>
+                                </div>
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="form-label d-block mb-2">Menu Pengambilan Pesanan</label>
+                                <input type="hidden" name="metode_pengambilan" id="metode_pengambilan_input" value="pickup">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <div id="opt_pickup" class="card p-3 pickup-option active h-100" onclick="pilihPengambilan('pickup')">
+                                            <div class="d-flex align-items-center gap-3">
+                                                <i class="fa-solid fa-store fs-3" style="color: #561c24;"></i>
+                                                <div>
+                                                    <div class="fw-bold text-dark">Pickup (Ambil di Toko)</div>
+                                                    <small class="text-muted">Ambil langsung di Jl. Bulurejo No. 12 Tuban</small>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div id="opt_delivery" class="card p-3 pickup-option h-100" onclick="pilihPengambilan('delivery')">
+                                            <div class="d-flex align-items-center gap-3">
+                                                <i class="fa-solid fa-truck-fast fs-3" style="color: #561c24;"></i>
+                                                <div>
+                                                    <div class="fw-bold text-dark">Delivery (Kirim ke Alamat)</div>
+                                                    <small class="text-muted">Diantar ke alamat akun atau alamat pilihan</small>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="pickup_section" class="box-pembayaran border mb-4" style="background-color: #fdf5e6; border-color: #e8d8c4 !important;">
+                                <div class="d-flex align-items-start gap-3 mb-3">
+                                    <i class="fa-solid fa-location-dot fs-4 text-danger mt-1"></i>
+                                    <div>
+                                        <h6 class="fw-bold mb-1" style="color: #561c24;">Lokasi Pickup Kedaiku Tuban</h6>
+                                        <p class="mb-0 small text-dark">Jl. Bulurejo Jalan 12 Tuban, Jawa Timur (Buka setiap hari 08.00 - 22.00 WIB)</p>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="form-label small" for="waktu_pickup">Perkiraan Waktu Pickup</label>
+                                    <select name="waktu_pickup" id="waktu_pickup" class="form-select">
+                                        <option value="Ambil Langsung / Segera">Ambil Langsung / Segera (±30 menit)</option>
+                                        <option value="Pagi (08:00 - 12:00 WIB)">Pagi (08:00 - 12:00 WIB)</option>
+                                        <option value="Siang (12:00 - 16:00 WIB)">Siang (12:00 - 16:00 WIB)</option>
+                                        <option value="Sore / Malam (16:00 - 21:00 WIB)">Sore / Malam (16:00 - 21:00 WIB)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div id="delivery_section" style="display:none;" class="box-pembayaran border mb-4" data-wilayah-pair>
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="fw-bold mb-0" style="color: #561c24;"><i class="fa-solid fa-map-location-dot me-2"></i> Alamat Pengiriman</h6>
+                                    <span class="badge bg-light text-dark border">Terisi otomatis dari akun</span>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label small" for="checkout_provinsi">Provinsi</label>
+                                        <select name="provinsi_tujuan" id="checkout_provinsi" class="form-select" data-wilayah-provinsi data-selected="<?php echo h($autoProvinsi); ?>">
+                                            <option value="">-- Pilih Provinsi --</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label small" for="checkout_kota">Kota / Kabupaten</label>
+                                        <select name="kota_tujuan" id="checkout_kota" class="form-select" data-wilayah-kota data-selected="<?php echo h($autoKota); ?>">
+                                            <option value="">-- Pilih Provinsi Terlebih Dahulu --</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="form-label small" for="checkout_alamat">Detail Alamat Pengiriman</label>
+                                    <textarea name="alamat_tujuan" id="checkout_alamat" class="form-control" rows="2" placeholder="Nama jalan, nomor rumah, RT/RW, kecamatan"><?php echo h($autoAlamat); ?></textarea>
                                 </div>
                             </div>
 
@@ -249,7 +355,7 @@ foreach ($produkDipilih as $id) {
 
                             <div id="ewallet_section" style="display:none;" class="box-pembayaran border border-success mb-4 shadow-sm text-center">
                                 <h5 class="text-success fw-bold mb-3">Scan QRIS Kedaiku</h5>
-                                <img src="../assets/gambar/qris.png" width="180" class="img-fluid mb-3 border">
+                                <img src="../assets/gambar/qris.png?v=20261210-2302" alt="QRIS Kedaiku" class="qris-image img-fluid mb-3">
                                 <label class="form-label d-block text-start small">Upload Bukti QRIS (Wajib)</label>
                                 <input type="file" name="bukti_qris" id="bukti_qris" class="form-control" accept="image/*">
                             </div>
@@ -271,8 +377,45 @@ foreach ($produkDipilih as $id) {
 
     <?php include '../layout/footer.php'; ?>
 
+    <script>
+        window.WILAYAH_INDONESIA = <?php echo json_encode(wilayah_indonesia_map(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP); ?>;
+    </script>
+    <script src="../assets/js/wilayah-indonesia.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        function pilihPengambilan(metode) {
+            document.getElementById("metode_pengambilan_input").value = metode;
+            document.getElementById("opt_pickup").classList.toggle("active", metode === "pickup");
+            document.getElementById("opt_delivery").classList.toggle("active", metode === "delivery");
+
+            var pickupSection = document.getElementById("pickup_section");
+            var deliverySection = document.getElementById("delivery_section");
+            var provEl = document.getElementById("checkout_provinsi");
+            var kotaEl = document.getElementById("checkout_kota");
+            var alamatEl = document.getElementById("checkout_alamat");
+            var waktuEl = document.getElementById("waktu_pickup");
+
+            if (metode === "delivery") {
+                pickupSection.style.display = "none";
+                deliverySection.style.display = "block";
+                provEl.required = true;
+                kotaEl.required = true;
+                alamatEl.required = true;
+                waktuEl.required = false;
+            } else {
+                pickupSection.style.display = "block";
+                deliverySection.style.display = "none";
+                provEl.required = false;
+                kotaEl.required = false;
+                alamatEl.required = false;
+                waktuEl.required = true;
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            pilihPengambilan("pickup");
+        });
+
         function tampilMetode() {
             var metode = document.getElementById("metode_pembayaran").value;
             var bankSection = document.getElementById("bank_section");

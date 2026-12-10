@@ -1,16 +1,20 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/session_bootstrap.php';
 require_once __DIR__ . '/../includes/security.php';
+require_once __DIR__ . '/../includes/wilayah.php';
 include '../koneksi.php';
 
-if (!isset($_SESSION['username'])) {
+if (!isset($_SESSION['username']) || ($_SESSION['role'] ?? '') !== 'user') {
     header("Location: login.php");
     exit();
 }
 
-$username_skrg = $_SESSION['username'];
-$query = $koneksi->query("SELECT * FROM users WHERE username='$username_skrg'");
-$user = $query->fetch_assoc();
+$userId = (int)($_SESSION['user_id'] ?? 0);
+$stmtUser = $koneksi->prepare("SELECT * FROM users WHERE id = ? LIMIT 1");
+$stmtUser->bind_param("i", $userId);
+$stmtUser->execute();
+$user = $stmtUser->get_result()->fetch_assoc();
+$stmtUser->close();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -56,6 +60,10 @@ $user = $query->fetch_assoc();
                         <div class="alert alert-danger alert-dismissible fade show"><strong>Gagal!</strong> Konfirmasi password tidak cocok.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
                     <?php elseif($_GET['status'] == 'old_wrong'): ?>
                         <div class="alert alert-danger alert-dismissible fade show"><strong>Gagal!</strong> Password lama salah.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+                    <?php elseif($_GET['status'] == 'invalid_wilayah'): ?>
+                        <div class="alert alert-danger alert-dismissible fade show"><strong>Gagal!</strong> Pilih provinsi dan kota/kabupaten yang valid.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+                    <?php elseif($_GET['status'] == 'error'): ?>
+                        <div class="alert alert-danger alert-dismissible fade show"><strong>Gagal!</strong> Tidak dapat menyimpan perubahan profil.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
                     <?php endif; ?>
                 <?php endif; ?>
 
@@ -69,13 +77,35 @@ $user = $query->fetch_assoc();
                             <label class="form-label text-muted small fw-bold">Ubah Foto Profil</label>
                             <input type="file" class="form-control form-control-sm w-50 mx-auto" name="foto" accept="image/*">
                         </div>
-                        <div class="mb-4">
+                        <div class="mb-3">
                             <label class="form-label text-muted small fw-bold">Username</label>
-                            <input type="text" class="form-control" name="username" value="<?php echo $user['username']; ?>" required>
+                            <input type="text" class="form-control" name="username" value="<?php echo h($user['username'] ?? ''); ?>" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label text-muted small fw-bold">Email</label>
+                            <input type="email" class="form-control" name="email" value="<?php echo h($user['email'] ?? ''); ?>" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label text-muted small fw-bold">Nomor Telepon</label>
+                            <input type="text" class="form-control" name="telp" value="<?php echo h($user['telp'] ?? ''); ?>" placeholder="+62 8xx xxxx xxxx">
+                        </div>
+                        <div class="row" data-wilayah-pair>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted small fw-bold" for="profil_provinsi">Provinsi</label>
+                                <select name="provinsi" id="profil_provinsi" class="form-select" data-wilayah-provinsi data-selected="<?php echo h($user['provinsi'] ?? ''); ?>">
+                                    <option value="">-- Pilih Provinsi --</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted small fw-bold" for="profil_kota">Kota / Kabupaten</label>
+                                <select name="kota" id="profil_kota" class="form-select" data-wilayah-kota data-selected="<?php echo h($user['kota'] ?? ''); ?>" disabled>
+                                    <option value="">-- Pilih Provinsi Terlebih Dahulu --</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="mb-4">
-                            <label class="form-label text-muted small fw-bold">Nomor Telepon</label>
-                            <input type="text" class="form-control" name="telp" value="<?php echo $user['telp'] ?? ''; ?>" placeholder="+62 8xx xxxx xxxx">
+                            <label class="form-label text-muted small fw-bold" for="profil_alamat">Alamat Lengkap</label>
+                            <textarea name="alamat" id="profil_alamat" class="form-control" rows="2" placeholder="Nama jalan, nomor rumah, RT/RW, kecamatan"><?php echo h($user['alamat'] ?? ''); ?></textarea>
                         </div>
                         <button type="submit" class="btn btn-main w-100">Simpan Perubahan</button>
                     </form>
@@ -103,6 +133,10 @@ $user = $query->fetch_assoc();
         </div>
     </div>
     <?php include '../layout/footer.php'; ?>
+    <script>
+        window.WILAYAH_INDONESIA = <?php echo json_encode(wilayah_indonesia_map(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP); ?>;
+    </script>
+    <script src="../assets/js/wilayah-indonesia.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

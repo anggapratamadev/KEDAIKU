@@ -64,7 +64,15 @@ CREATE TABLE `pesanan_header` (
   `nama` varchar(100) NOT NULL,
   `email` varchar(100) NOT NULL,
   `pembayaran` varchar(50) NOT NULL,
+  `metode_pengambilan` enum('pickup','delivery') NOT NULL DEFAULT 'pickup',
+  `waktu_pickup` varchar(50) DEFAULT NULL,
+  `provinsi_tujuan` varchar(100) DEFAULT NULL,
+  `kota_tujuan` varchar(100) DEFAULT NULL,
+  `alamat_tujuan` text DEFAULT NULL,
   `tanggal` timestamp NULL DEFAULT current_timestamp(),
+  `tanggal_verifikasi` datetime DEFAULT NULL,
+  `tanggal_penyerahan` datetime DEFAULT NULL,
+  `tanggal_selesai` datetime DEFAULT NULL,
   `total` int(11) NOT NULL,
   `status` varchar(50) DEFAULT 'Menunggu Pembayaran',
   `bukti` varchar(255) DEFAULT NULL,
@@ -111,6 +119,8 @@ CREATE TABLE `users` (
   `nama_lengkap` varchar(100) DEFAULT NULL,
   `telp` varchar(30) DEFAULT NULL,
   `alamat` text DEFAULT NULL,
+  `provinsi` varchar(100) DEFAULT NULL,
+  `kota` varchar(100) DEFAULT NULL,
   `jenis_kelamin` varchar(20) DEFAULT NULL,
   `foto` varchar(255) DEFAULT NULL,
   `otp_code` varchar(10) DEFAULT NULL,
@@ -222,7 +232,23 @@ CREATE TABLE IF NOT EXISTS `jadwal_karyawan` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `karyawan_id` (`karyawan_id`),
+  KEY `jadwal_tanggal_karyawan_idx` (`tanggal`, `karyawan_id`),
   CONSTRAINT `jadwal_karyawan_fk` FOREIGN KEY (`karyawan_id`) REFERENCES `karyawan` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS `absensi_karyawan` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `karyawan_id` int(11) NOT NULL,
+  `tanggal` date NOT NULL,
+  `status` enum('hadir','izin','sakit','alpa') NOT NULL,
+  `jam_masuk` time DEFAULT NULL,
+  `jam_pulang` time DEFAULT NULL,
+  `catatan` varchar(255) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `absensi_karyawan_tanggal_unique` (`karyawan_id`,`tanggal`),
+  CONSTRAINT `absensi_karyawan_fk` FOREIGN KEY (`karyawan_id`) REFERENCES `karyawan` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS `mutasi_gudang` (
@@ -237,6 +263,52 @@ CREATE TABLE IF NOT EXISTS `mutasi_gudang` (
   CONSTRAINT `mutasi_gudang_fk` FOREIGN KEY (`produk_id`) REFERENCES `produk` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- Requires MySQL event_scheduler=ON; enabled in the current Laragon database.
+SET time_zone = 'SYSTEM';
+
+CREATE EVENT IF NOT EXISTS `ev_auto_alpa_karyawan`
+  ON SCHEDULE EVERY 1 MINUTE
+  STARTS CURRENT_TIMESTAMP + INTERVAL 1 MINUTE
+  ON COMPLETION PRESERVE
+  ENABLE
+  DO
+    INSERT INTO `absensi_karyawan` (`karyawan_id`, `tanggal`, `status`, `catatan`)
+    SELECT jadwal.`karyawan_id`,
+           jadwal.`tanggal`,
+           'alpa',
+           'Otomatis: tidak ada absensi sampai shift terakhir berakhir.'
+    FROM (
+      SELECT `karyawan_id`, `tanggal`, MAX(`jam_selesai`) AS `jam_selesai`
+      FROM `jadwal_karyawan`
+      WHERE `tanggal` = CURRENT_DATE()
+      GROUP BY `karyawan_id`, `tanggal`
+    ) AS jadwal
+    LEFT JOIN `absensi_karyawan` AS absensi
+      ON absensi.`karyawan_id` = jadwal.`karyawan_id`
+     AND absensi.`tanggal` = jadwal.`tanggal`
+    WHERE jadwal.`jam_selesai` <= CURRENT_TIME()
+      AND (
+        absensi.`id` IS NULL
+        OR (
+          absensi.`jam_masuk` IS NULL
+          AND absensi.`status` NOT IN ('izin', 'sakit', 'alpa')
+        )
+      )
+    ON DUPLICATE KEY UPDATE
+      `catatan` = IF(
+        `absensi_karyawan`.`jam_masuk` IS NULL
+          AND `absensi_karyawan`.`status` NOT IN ('izin', 'sakit', 'alpa'),
+        VALUES(`catatan`),
+        `absensi_karyawan`.`catatan`
+      ),
+      `status` = IF(
+        `absensi_karyawan`.`jam_masuk` IS NULL
+          AND `absensi_karyawan`.`status` NOT IN ('izin', 'sakit', 'alpa'),
+        'alpa',
+        `absensi_karyawan`.`status`
+      );
+
+SET time_zone = '+00:00';
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;

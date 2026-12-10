@@ -1,5 +1,5 @@
 <?php 
-session_start();
+require_once __DIR__ . '/../includes/session_bootstrap.php';
 require_once __DIR__ . '/../includes/security.php';
 if(!isset($_SESSION['email_reset'])) { header("Location: lupa_password.php"); }
 include '../layout/header.php'; 

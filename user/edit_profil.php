@@ -1,34 +1,49 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/session_bootstrap.php';
 require_once __DIR__ . '/../includes/security.php';
+require_once __DIR__ . '/../includes/wilayah.php';
 include '../koneksi.php';
 
-if (!isset($_SESSION['username'])) {
+if (!isset($_SESSION['username']) || ($_SESSION['role'] ?? '') !== 'user') {
     header("Location: login.php");
     exit;
 }
 
-$username_session = $_SESSION['username'];
-$query = $koneksi->query("SELECT * FROM users WHERE username = '$username_session'");
-$user = $query->fetch_assoc();
+$userId = (int)($_SESSION['user_id'] ?? 0);
+$stmtU = $koneksi->prepare("SELECT * FROM users WHERE id = ? LIMIT 1");
+$stmtU->bind_param("i", $userId);
+$stmtU->execute();
+$user = $stmtU->get_result()->fetch_assoc();
+$stmtU->close();
 
 if (isset($_POST['update_profil'])) {
     require_valid_csrf();
-    $nama = mysqli_real_escape_string($koneksi, $_POST['nama_lengkap']);
-    $email = mysqli_real_escape_string($koneksi, $_POST['email']);
-    $telp = mysqli_real_escape_string($koneksi, $_POST['telp']);
-    $alamat = mysqli_real_escape_string($koneksi, $_POST['alamat']);
-    $jk = $_POST['jenis_kelamin'];
+    $nama = trim($_POST['nama_lengkap'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $telp = trim($_POST['telp'] ?? '');
+    $provinsi = trim($_POST['provinsi'] ?? '');
+    $kota = trim($_POST['kota'] ?? '');
+    $alamat = trim($_POST['alamat'] ?? '');
+    $jk = trim($_POST['jenis_kelamin'] ?? '');
 
-    $sql = "UPDATE users SET nama_lengkap='$nama', email='$email', telp='$telp', alamat='$alamat', jenis_kelamin='$jk' WHERE username='$username_session'";
-    
-    if ($koneksi->query($sql)) {
-        $success = "Profil berhasil diperbarui!";
-        // Refresh data di variabel user
-        $query = $koneksi->query("SELECT * FROM users WHERE username = '$username_session'");
-        $user = $query->fetch_assoc();
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = "Format email tidak valid.";
+    } elseif (($provinsi !== '' || $kota !== '') && !is_valid_wilayah($provinsi, $kota)) {
+        $error = "Pilih provinsi dan kota/kabupaten yang valid.";
     } else {
-        $error = "Gagal memperbarui profil: " . $koneksi->error;
+        $stmtUp = $koneksi->prepare("UPDATE users SET nama_lengkap = ?, email = ?, telp = ?, provinsi = ?, kota = ?, alamat = ?, jenis_kelamin = ? WHERE id = ?");
+        $stmtUp->bind_param("sssssssi", $nama, $email, $telp, $provinsi, $kota, $alamat, $jk, $userId);
+        if ($stmtUp->execute()) {
+            $success = "Profil berhasil diperbarui!";
+            $stmtU = $koneksi->prepare("SELECT * FROM users WHERE id = ? LIMIT 1");
+            $stmtU->bind_param("i", $userId);
+            $stmtU->execute();
+            $user = $stmtU->get_result()->fetch_assoc();
+            $stmtU->close();
+        } else {
+            $error = "Gagal memperbarui profil.";
+        }
+        $stmtUp->close();
     }
 }
 ?>
@@ -58,7 +73,8 @@ if (isset($_POST['update_profil'])) {
                 <div class="card profile-card">
                     <h3 class="fw-bold mb-4" style="color: #561c24;"><i class="fa-solid fa-user-gear me-2"></i> Pengaturan Profil</h3>
 
-                    <?php if (isset($success)) echo "<div class='alert alert-success'>$success</div>"; ?>
+                    <?php if (isset($success)) echo "<div class='alert alert-success'>" . h($success) . "</div>"; ?>
+                    <?php if (isset($error)) echo "<div class='alert alert-danger'>" . h($error) . "</div>"; ?>
 
                     <form method="post"><?php echo csrf_field(); ?>
                         <div class="row">
@@ -91,9 +107,24 @@ if (isset($_POST['update_profil'])) {
                             </div>
                         </div>
 
+                        <div class="row" data-wilayah-pair>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-bold small" for="edit_provinsi">Provinsi</label>
+                                <select name="provinsi" id="edit_provinsi" class="form-select" data-wilayah-provinsi data-selected="<?php echo h($user['provinsi'] ?? ''); ?>">
+                                    <option value="">-- Pilih Provinsi --</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-bold small" for="edit_kota">Kota / Kabupaten</label>
+                                <select name="kota" id="edit_kota" class="form-select" data-wilayah-kota data-selected="<?php echo h($user['kota'] ?? ''); ?>" disabled>
+                                    <option value="">-- Pilih Provinsi Terlebih Dahulu --</option>
+                                </select>
+                            </div>
+                        </div>
+
                         <div class="mb-4">
                             <label class="form-label fw-bold small">Alamat Lengkap</label>
-                            <textarea name="alamat" class="form-control" rows="3"><?php echo $user['alamat']; ?></textarea>
+                            <textarea name="alamat" class="form-control" rows="3"><?php echo h($user['alamat'] ?? ''); ?></textarea>
                         </div>
 
                         <button type="submit" name="update_profil" class="btn btn-main w-100 py-2 fw-bold">
@@ -106,6 +137,9 @@ if (isset($_POST['update_profil'])) {
     </div>
 
     <?php include '../layout/footer.php'; ?>
-
+    <script>
+        window.WILAYAH_INDONESIA = <?php echo json_encode(wilayah_indonesia_map(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP); ?>;
+    </script>
+    <script src="../assets/js/wilayah-indonesia.js"></script>
 </body>
 </html>

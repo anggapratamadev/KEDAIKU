@@ -1,20 +1,25 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+    require_once __DIR__ . '/../includes/session_bootstrap.php';
 }
 ?>
 <!-- Custom Style khusus Navbar Header -->
 <style>
     .navbar-custom {
         background-color: #561c24;
-        padding-top: 10px;
-        padding-bottom: 10px;
+        min-height: 76px;
+        padding-top: 10px !important;
+        padding-bottom: 10px !important;
         transition: all 0.3s ease;
     }
     .navbar-brand {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 12px;
+        height: 56px;
+        font-size: 1.25rem;
+        line-height: 1.2;
+        letter-spacing: 0;
         transition: transform 0.2s ease, color 0.2s ease;
     }
     .navbar-brand:hover {
@@ -22,17 +27,23 @@ if (session_status() === PHP_SESSION_NONE) {
         transform: scale(1.02);
     }
     .navbar-brand img {
-        height: 42px;
-        width: auto;
-        border-radius: 6px;
+        height: 40px;
+        width: 40px;
+        object-fit: contain;
+        border-radius: 4px;
     }
     
     /* Style Link Navigasi */
     .navbar-custom .nav-link {
         color: rgba(255, 255, 255, 0.88) !important;
         font-weight: 500;
-        padding: 8px 16px !important;
-        border-radius: 8px;
+        font-size: 0.95rem;
+        min-height: 42px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px 13px !important;
+        border-radius: 9px;
         transition: all 0.25s ease;
     }
     .navbar-custom .nav-link:hover,
@@ -113,16 +124,7 @@ if (session_status() === PHP_SESSION_NONE) {
             </ul>
 
             <ul class="navbar-nav ms-auto align-items-lg-center gap-2 mt-2 mt-lg-0">
-                <?php if (isset($_SESSION['username'])) : ?>
-                    
-                    <!-- Tombol Cepat Dashboard Admin (jika role admin) -->
-                    <?php if (isset($_SESSION['role']) && $_SESSION['role'] == "admin") : ?>
-                        <li class="nav-item">
-                            <a class="nav-link btn-admin-dash fw-semibold px-3" href="../admin/admin.php">
-                                <i class="fa-solid fa-sliders me-1"></i> Dashboard Admin
-                            </a>
-                        </li>
-                    <?php endif; ?>
+                <?php if (isset($_SESSION['username']) && ($_SESSION['role'] ?? '') === 'user') : ?>
 
                     <!-- User Profile Dropdown -->
                     <li class="nav-item dropdown">

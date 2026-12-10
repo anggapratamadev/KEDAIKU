@@ -1,9 +1,10 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/session_bootstrap.php';
 require_once __DIR__ . '/../includes/security.php';
+require_once __DIR__ . '/../includes/wilayah.php';
 require_once __DIR__ . '/../koneksi.php';
 $userId = (int)($_SESSION['user_id'] ?? 0);
-if ($userId < 1) {
+if ($userId < 1 || ($_SESSION['role'] ?? '') !== 'user') {
     header('Location: login.php');
     exit;
 }
@@ -21,7 +22,7 @@ if (!$header) {
     http_response_code(404);
     exit('Pesanan tidak ditemukan.');
 }
-if ($header['status'] !== 'lunas') {
+if (!in_array(strtolower((string)$header['status']), ['diproses', 'dikirim', 'diambil', 'selesai'], true) && strtolower((string)$header['status']) !== 'lunas') {
     header('Location: pesanan.php');
     exit;
 }
@@ -119,6 +120,11 @@ $detail = $stmtD->get_result();
                   <h6 class="fw-bold text-muted mb-2">Informasi Pembeli:</h6>
                   <p class="mb-1"><strong>Nama:</strong> <?php echo htmlspecialchars($header['nama']); ?></p>
                   <p class="mb-1"><strong>Email:</strong> <?php echo htmlspecialchars($header['email']); ?></p>
+                  <?php if (($header['metode_pengambilan'] ?? 'pickup') === 'delivery'): ?>
+                      <p class="mb-1"><strong>Alamat Kirim:</strong> <?php echo h(format_alamat_lengkap($header['alamat_tujuan'] ?? '', $header['kota_tujuan'] ?? '', $header['provinsi_tujuan'] ?? '')); ?></p>
+                  <?php else: ?>
+                      <p class="mb-1"><strong>Pengambilan:</strong> Pickup di Toko<?php echo !empty($header['waktu_pickup']) ? ' (' . h($header['waktu_pickup']) . ')' : ''; ?></p>
+                  <?php endif; ?>
               </div>
               <div class="col-sm-5 text-sm-end">
                   <h6 class="fw-bold text-muted mb-2">Detail Transaksi:</h6>

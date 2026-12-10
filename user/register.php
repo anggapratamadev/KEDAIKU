@@ -1,15 +1,37 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/session_bootstrap.php';
 require_once __DIR__ . '/../includes/security.php';
+require_once __DIR__ . '/../includes/wilayah.php';
 include '../koneksi.php';
+
+$oldUsername = '';
+$oldEmail = '';
+$oldProvinsi = 'Jawa Timur';
+$oldKota = 'Kab. Tuban';
+$oldAlamat = '';
 
 if (isset($_POST['register'])) {
     require_valid_csrf();
     $username = trim($_POST['username'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $passwordRaw = (string)($_POST['password'] ?? '');
+    $provinsi = trim($_POST['provinsi'] ?? '');
+    $kota = trim($_POST['kota'] ?? '');
+    $alamat = trim($_POST['alamat'] ?? '');
     $password = password_hash($passwordRaw, PASSWORD_DEFAULT);
     $role = "user";
+
+    $oldUsername = $username;
+    $oldEmail = $email;
+    $oldProvinsi = $provinsi;
+    $oldKota = $kota;
+    $oldAlamat = $alamat;
+
+    if ($username === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($passwordRaw) < 10) {
+        $error = 'Isi username dan email yang valid. Kata sandi minimal 10 karakter.';
+    } elseif (!is_valid_wilayah($provinsi, $kota) || $alamat === '' || mb_strlen($alamat) > 500) {
+        $error = 'Pilih provinsi dan kota/kabupaten yang valid serta isi alamat lengkap.';
+    }
 
     $uploadDir = "../assets/foto/";
     if (!is_dir($uploadDir)) {
@@ -17,7 +39,7 @@ if (isset($_POST['register'])) {
     }
 
     $fotoName = "default.png";
-    if (isset($_FILES['foto']) && $_FILES['foto']['error'] === UPLOAD_ERR_OK) {
+    if (!isset($error) && isset($_FILES['foto']) && $_FILES['foto']['error'] === UPLOAD_ERR_OK) {
         $allowed = ['jpg', 'jpeg', 'png', 'webp'];
         $ext = strtolower(pathinfo($_FILES['foto']['name'], PATHINFO_EXTENSION));
         $finfo = finfo_open(FILEINFO_MIME_TYPE);
@@ -32,27 +54,32 @@ if (isset($_POST['register'])) {
         }
     }
 
-    if ($username === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($passwordRaw) < 10) {
-        $error = 'Isi username dan email yang valid. Kata sandi minimal 10 karakter.';
-    }
-
     if (!isset($error)) {
-        $cek = $koneksi->prepare("SELECT id FROM users WHERE username = ? OR email = ?");
-        $cek->bind_param("ss", $username, $email);
-        $cek->execute();
-        if ($cek->get_result()->num_rows > 0) {
-            $error = "Username atau email sudah digunakan!";
-        } else {
-            $stmt = $koneksi->prepare("INSERT INTO users (username, email, password, role, foto) VALUES (?, ?, ?, ?, ?)");
-            $stmt->bind_param("sssss", $username, $email, $password, $role, $fotoName);
-            if ($stmt->execute()) {
-                $success = "Akun berhasil dibuat! Silakan login.";
+        try {
+            $cek = $koneksi->prepare("SELECT id FROM users WHERE username = ? OR email = ?");
+            $cek->bind_param("ss", $username, $email);
+            $cek->execute();
+            if ($cek->get_result()->num_rows > 0) {
+                $error = "Username atau email sudah digunakan!";
             } else {
-                $error = "Pendaftaran gagal. Coba username atau email lain.";
+                $stmt = $koneksi->prepare("INSERT INTO users (username, email, password, role, alamat, provinsi, kota, foto) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+                $stmt->bind_param("ssssssss", $username, $email, $password, $role, $alamat, $provinsi, $kota, $fotoName);
+                $stmt->execute();
+                $success = "Akun berhasil dibuat! Silakan login.";
+                $oldUsername = $oldEmail = $oldProvinsi = $oldKota = $oldAlamat = '';
+                $stmt->close();
             }
-            $stmt->close();
+            $cek->close();
+        } catch (mysqli_sql_exception $e) {
+            error_log('Gagal mendaftarkan pengguna: ' . $e->getMessage());
+            if ($e->getCode() === 1054) {
+                $error = 'Struktur database belum diperbarui. Jalankan migrasi database, lalu coba lagi.';
+            } elseif ($e->getCode() === 1062) {
+                $error = 'Username atau email sudah digunakan!';
+            } else {
+                $error = 'Pendaftaran gagal karena masalah database. Coba lagi atau hubungi pengelola.';
+            }
         }
-        $cek->close();
     }
 }
 ?>
@@ -101,14 +128,16 @@ if (isset($_POST['register'])) {
             border-radius: 10px 0 0 10px;
         }
 
-        .form-control {
+        .form-control,
+        .form-select {
             border-left: none;
             border-radius: 0 10px 10px 0;
             padding: 10px 15px;
             background-color: transparent;
         }
 
-        .form-control:focus {
+        .form-control:focus,
+        .form-select:focus {
             border-color: #dee2e6;
             box-shadow: none;
         }
@@ -201,7 +230,7 @@ if (isset($_POST['register'])) {
                             <label class="form-label fw-bold">Username</label>
                             <div class="input-group">
                                 <span class="input-group-text"><i class="fa-solid fa-user"></i></span>
-                                <input type="text" name="username" class="form-control" placeholder="Pilih username" required>
+                                <input type="text" name="username" class="form-control" placeholder="Pilih username" value="<?php echo h($oldUsername); ?>" required>
                             </div>
                         </div>
 
@@ -209,7 +238,7 @@ if (isset($_POST['register'])) {
                             <label class="form-label fw-bold">Email</label>
                             <div class="input-group">
                                 <span class="input-group-text"><i class="fa-solid fa-envelope"></i></span>
-                                <input type="email" name="email" class="form-control" placeholder="Masukkan email aktif" required>
+                                <input type="email" name="email" class="form-control" placeholder="Masukkan email aktif" value="<?php echo h($oldEmail); ?>" required>
                             </div>
                         </div>
 
@@ -217,7 +246,37 @@ if (isset($_POST['register'])) {
                             <label class="form-label fw-bold">Password</label>
                             <div class="input-group">
                                 <span class="input-group-text"><i class="fa-solid fa-lock"></i></span>
-                                <input type="password" name="password" class="form-control" placeholder="Buat password" required>
+                                <input type="password" name="password" class="form-control" placeholder="Minimal 10 karakter" minlength="10" required>
+                            </div>
+                        </div>
+
+                        <div data-wilayah-pair>
+                            <div class="mb-3">
+                                <label class="form-label fw-bold" for="reg_provinsi">Provinsi</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="fa-solid fa-map"></i></span>
+                                    <select name="provinsi" id="reg_provinsi" class="form-select" data-wilayah-provinsi data-selected="<?php echo h($oldProvinsi); ?>" required>
+                                        <option value="">-- Pilih Provinsi --</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-bold" for="reg_kota">Kota / Kabupaten</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="fa-solid fa-city"></i></span>
+                                    <select name="kota" id="reg_kota" class="form-select" data-wilayah-kota data-selected="<?php echo h($oldKota); ?>" required disabled>
+                                        <option value="">-- Pilih Provinsi Terlebih Dahulu --</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold" for="reg_alamat">Alamat Lengkap</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="fa-solid fa-location-dot"></i></span>
+                                <textarea name="alamat" id="reg_alamat" class="form-control" rows="2" placeholder="Nama jalan, nomor rumah, RT/RW, kecamatan" required><?php echo h($oldAlamat); ?></textarea>
                             </div>
                         </div>
 
@@ -249,6 +308,10 @@ if (isset($_POST['register'])) {
 
     <?php include '../layout/footer.php'; ?>
 
+    <script>
+        window.WILAYAH_INDONESIA = <?php echo json_encode(wilayah_indonesia_map(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP); ?>;
+    </script>
+    <script src="../assets/js/wilayah-indonesia.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 

@@ -1,41 +1,26 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/session_bootstrap.php';
 require_once __DIR__ . '/../includes/security.php';
 include '../koneksi.php';
 
+if (isset($_SESSION['user_id']) && ($_SESSION['role'] ?? '') === 'user') {
+    header("Location: index.php");
+    exit;
+}
+
 if (isset($_POST['login'])) {
     require_valid_csrf();
-    $username = trim($_POST['username'] ?? '');
-    $password = (string)($_POST['password'] ?? '');
-
-    $stmt = $koneksi->prepare("SELECT id, username, password, role, foto FROM users WHERE username = ? LIMIT 1");
-    $stmt->bind_param("s", $username);
-    $stmt->execute();
-    $result = $stmt->get_result();
-
-    if ($result->num_rows > 0) {
-        $row = $result->fetch_assoc();
-        if (password_verify($password, $row['password'])) {
-            session_regenerate_id(true);
-            $_SESSION['user_id'] = (int)$row['id'];
-            $_SESSION['username'] = $row['username'];
-            $_SESSION['role'] = $row['role'];
-            $_SESSION['foto'] = $row['foto'];
-
-            if ($row['role'] == 'owner') {
-                header("Location: ../owner/dashboard.php");
-            } elseif ($row['role'] == 'admin') {
-                header("Location: ../admin/admin.php");
-            } else {
-                header("Location: index.php");
-            }
-            exit;
-        } else {
-            $error = "Username atau kata sandi salah.";
-        }
-    } else {
-        $error = "Username atau kata sandi salah.";
+    $loginResult = portal_login(
+        $koneksi,
+        'user',
+        (string)($_POST['username'] ?? ''),
+        (string)($_POST['password'] ?? '')
+    );
+    if ($loginResult['ok']) {
+        header("Location: index.php");
+        exit;
     }
+    $error = $loginResult['error'];
 }
 ?>
 <!DOCTYPE html>

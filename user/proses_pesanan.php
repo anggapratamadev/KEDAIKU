@@ -1,10 +1,11 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/session_bootstrap.php';
 require_once __DIR__ . '/../includes/security.php';
+require_once __DIR__ . '/../includes/wilayah.php';
 require_once __DIR__ . '/../koneksi.php';
 
 $userId = (int)($_SESSION['user_id'] ?? 0);
-if ($userId < 1) {
+if ($userId < 1 || ($_SESSION['role'] ?? '') !== 'user') {
     header('Location: login.php');
     exit;
 }
@@ -21,9 +22,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nama = trim($_POST['nama'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $pembayaran = $_POST['pembayaran'] ?? '';
+    $metodePengambilan = $_POST['metode_pengambilan'] ?? 'pickup';
+    $waktuPickup = null;
+    $provinsiTujuan = null;
+    $kotaTujuan = null;
+    $alamatTujuan = null;
+
     if ($nama === '' || mb_strlen($nama) > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL) || !in_array($pembayaran, ['Transfer Bank', 'QRIS'], true)) {
         http_response_code(422);
         exit('Data pemesan atau metode pembayaran tidak valid.');
+    }
+
+    if (!in_array($metodePengambilan, ['pickup', 'delivery'], true)) {
+        http_response_code(422);
+        exit('Metode pengambilan pesanan tidak valid.');
+    }
+
+    if ($metodePengambilan === 'pickup') {
+        $waktuInput = trim((string)($_POST['waktu_pickup'] ?? ''));
+        $waktuPickup = $waktuInput !== '' ? mb_substr($waktuInput, 0, 50) : 'Ambil Langsung / Segera';
+    } else {
+        $provinsiTujuan = trim((string)($_POST['provinsi_tujuan'] ?? ''));
+        $kotaTujuan = trim((string)($_POST['kota_tujuan'] ?? ''));
+        $alamatTujuan = trim((string)($_POST['alamat_tujuan'] ?? ''));
+        if (!is_valid_wilayah($provinsiTujuan, $kotaTujuan) || $alamatTujuan === '' || mb_strlen($alamatTujuan) > 500) {
+            http_response_code(422);
+            exit('Alamat pengiriman (provinsi, kota/kabupaten, dan detail alamat) tidak valid.');
+        }
     }
 
     $fileUpload = $pembayaran === 'QRIS' ? ($_FILES['bukti_qris'] ?? null) : ($_FILES['bukti_transfer'] ?? null);
@@ -84,8 +109,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $orderItems[] = [(int)$product['id'], $qty, (int)$product['harga'], $subtotal];
         }
         $select->close();
-        $insertHeader = $koneksi->prepare("INSERT INTO pesanan_header (user_id, nama, email, pembayaran, tanggal, total, status, bukti) VALUES (?, ?, ?, ?, NOW(), ?, 'pending', ?)");
-        $insertHeader->bind_param('isssis', $userId, $nama, $email, $pembayaran, $total, $buktiName);
+        $insertHeader = $koneksi->prepare("INSERT INTO pesanan_header (user_id, nama, email, pembayaran, metode_pengambilan, waktu_pickup, provinsi_tujuan, kota_tujuan, alamat_tujuan, tanggal, total, status, bukti) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, 'pending', ?)");
+        $insertHeader->bind_param('issssssssis', $userId, $nama, $email, $pembayaran, $metodePengambilan, $waktuPickup, $provinsiTujuan, $kotaTujuan, $alamatTujuan, $total, $buktiName);
         $insertHeader->execute();
         $orderId = (int)$insertHeader->insert_id;
         $insertHeader->close();
@@ -120,7 +145,7 @@ if (!$orderId) {
     header('Location: produk.php');
     exit;
 }
-$stmt = $koneksi->prepare('SELECT nama, status FROM pesanan_header WHERE id = ? AND user_id = ?');
+$stmt = $koneksi->prepare('SELECT nama, status, metode_pengambilan, waktu_pickup, provinsi_tujuan, kota_tujuan, alamat_tujuan FROM pesanan_header WHERE id = ? AND user_id = ?');
 $stmt->bind_param('ii', $orderId, $userId);
 $stmt->execute();
 $order = $stmt->get_result()->fetch_assoc();
@@ -132,6 +157,9 @@ if (!$order) {
 $id_pesanan = $orderId;
 $nama = $order['nama'];
 $status = strtolower(trim($order['status']));
+$metodePengambilan = $order['metode_pengambilan'] ?? 'pickup';
+$waktuPickup = $order['waktu_pickup'] ?? '';
+$alamatTujuanLengkap = format_alamat_lengkap($order['alamat_tujuan'] ?? '', $order['kota_tujuan'] ?? '', $order['provinsi_tujuan'] ?? '');
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -211,15 +239,26 @@ $status = strtolower(trim($order['status']));
                     <p class="text-muted mb-4 fs-5">Terima kasih, <strong><?php echo htmlspecialchars($nama); ?></strong>. Pesanan Anda telah tercatat dalam sistem kami.</p>
 
                     <div class="pick-up-box p-3 mb-4 text-start">
-                        <h6 class="fw-bold text-dark mb-1"><i class="fa-solid fa-location-dot me-2"></i> Langkah Selanjutnya:</h6>
-                        <p class="small mb-0 text-dark">
-                            Silakan datang ke toko kami di <strong>Jl. Bulurejo Jalan 12 Tuban</strong> untuk mengambil pesanan Anda dengan menunjukkan Nota Digital yang bisa Anda unduh di bawah ini.
-                        </p>
+                        <?php if ($metodePengambilan === 'delivery'): ?>
+                            <h6 class="fw-bold text-dark mb-1"><i class="fa-solid fa-truck-fast me-2"></i> Pengiriman (Delivery):</h6>
+                            <p class="small mb-0 text-dark">
+                                Pesanan Anda akan dikirim ke alamat: <strong><?php echo h($alamatTujuanLengkap); ?></strong> setelah pembayaran diverifikasi oleh Admin.
+                            </p>
+                        <?php else: ?>
+                            <h6 class="fw-bold text-dark mb-1"><i class="fa-solid fa-location-dot me-2"></i> Langkah Selanjutnya (Pickup):</h6>
+                            <p class="small mb-0 text-dark">
+                                Silakan datang ke toko kami di <strong>Jl. Bulurejo Jalan 12 Tuban</strong>
+                                <?php if ($waktuPickup !== ''): ?>
+                                    (jadwal pickup: <strong><?php echo h($waktuPickup); ?></strong>)
+                                <?php endif; ?>
+                                untuk mengambil pesanan Anda dengan menunjukkan Nota Digital yang bisa Anda unduh di bawah ini.
+                            </p>
+                        <?php endif; ?>
                     </div>
 
                     <div class="d-grid gap-3">
 
-                    <?php if ($status == 'lunas') { ?>
+                    <?php if (in_array($status, ['diproses', 'dikirim', 'diambil', 'selesai', 'lunas'], true)) { ?>
 
                         <a href="cetak_pdf.php?id=<?php echo $id_pesanan; ?>" 
                         target="_blank" 

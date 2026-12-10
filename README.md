@@ -8,23 +8,25 @@ Sistem Informasi Pemesanan & Manajemen Operasional Coffee Shop berbasis PHP & My
 
 ### 1. Pelanggan (Customer / User)
 - **Katalog Produk:** Menampilkan pilihan minuman kopi, non-kopi, dan camilan dengan informasi harga dan ketersediaan stok secara real-time.
-- **Pemesanan & Checkout:** Keranjang belanja interaktif dengan opsi pembayaran Transfer Bank atau QRIS.
+- **Pemesanan & Checkout:** Keranjang belanja dengan opsi Transfer Bank atau QRIS, serta pilihan pickup atau delivery.
 - **Upload Bukti Pembayaran:** Upload bukti transfer dengan validasi format file dan MIME-type.
-- **Nota Digital (Siap Cetak):** Halaman nota digital berdesain rapi yang dapat dicetak langsung (Print/PDF) untuk verifikasi pengambilan pesanan di kedai.
+- **Alamat Akun:** Email dan alamat tersimpan saat pendaftaran, lalu digunakan untuk mengisi checkout. Provinsi/kota dipilih berantai dengan default Jawa Timur/Kabupaten Tuban.
+- **Pelacakan Pesanan:** Pelanggan dapat melihat status pembayaran/pesanan dan mengonfirmasi pesanan delivery sudah sampai.
+- **Nota Digital (Siap Cetak):** Halaman nota digital yang dapat dicetak langsung (Print/PDF).
 - **Manajemen Akun & Profil:** Ubah nama, nomor telepon, dan foto profil.
 - **Lupa Password via OTP Email:** Pengiriman kode verifikasi 6 digit ke email pengguna menggunakan PHPMailer SMTP.
 
 ### 2. Administrator (Admin)
 - **Dashboard Ringkasan:** Statistik pendapatan lunas, total pesanan masuk, pesanan menunggu verifikasi, dan menu terlaris.
-- **Verifikasi Pesanan:** Verifikasi bukti pembayaran pelanggan dengan proteksi path traversal.
-- **Restock Otomatis:** Fitur pembatalan pesanan yang secara otomatis mengembalikan stok produk ke database, dan verifikasi ulang jika diperlukan.
-- **Penyerahan Pesanan:** Menandai pesanan yang telah diambil/diserahkan kepada pelanggan.
+- **Verifikasi Pesanan:** Bukti pembayaran yang valid mengubah status dari `pending` menjadi `diproses`.
+- **Pembatalan Pesanan:** Pembatalan mengembalikan stok produk secara otomatis.
+- **Penyerahan Pesanan:** Pickup langsung menjadi `selesai` saat admin menekan **Serahkan**. Delivery berubah menjadi `dikirim`, lalu menunggu konfirmasi pelanggan.
 - **Kelola Produk:** Tambah, perbarui informasi, stok, harga, serta foto produk dengan validasi upload yang aman.
 
 ### 3. Pemilik (Owner)
 - **Dashboard Eksekutif:** Visualisasi omset, performa operasional kedai, dan laporan transaksi.
 - **Laporan Keuangan:** Rekapitulasi arus kas masuk dan pengeluaran.
-- **Manajemen Gudang & Logistik:** Pemantauan mutasi stok biji kopi, susu, sirup, dan kemasan.
+- **Manajemen Gudang & Logistik:** Stok berkurang otomatis saat pesanan dibuat dan dikembalikan saat pesanan dibatalkan; halaman gudang menampilkan stok terkini.
 - **Manajemen Karyawan:** Penjadwalan shift barista/staff dan perhitungan gaji karyawan.
 - **Kelola Akun Admin:** Kontrol hak akses tim administrator kedai.
 
@@ -49,13 +51,19 @@ Sistem Informasi Pemesanan & Manajemen Operasional Coffee Shop berbasis PHP & My
 
 ### 2. Clone atau Letakkan Folder Project
 Letakkan folder project di direktori web server Anda:
-- Laragon: `C:\laragon\www\PPL-KEDAIKU`
-- XAMPP: `C:\xampp\htdocs\PPL-KEDAIKU`
+- Laragon: `C:\laragon\www\KEDAIKU`
+- XAMPP: `C:\xampp\htdocs\KEDAIKU`
 
 ### 3. Import Database
 1. Buka `phpMyAdmin` (misal: `http://localhost/phpmyadmin`).
 2. Buat database baru bernama `kopi_db`.
 3. Import file `database/kopi_db.sql` ke dalam database `kopi_db`.
+4. Pastikan MySQL Event Scheduler aktif (`SHOW VARIABLES LIKE 'event_scheduler';`). Event `ev_auto_alpa_karyawan` memproses status Alpa, sedangkan `ev_auto_selesaikan_pesanan` menyelesaikan pickup yang sudah diserahkan dan delivery yang belum dikonfirmasi setelah 3 hari.
+5. Untuk database lama yang gagal mendaftar dengan error `Unknown column 'email'`, jalankan `database/migrations/20261202_sync_users_registration_schema.sql` satu kali.
+6. Untuk database lama yang menampilkan error `Unknown column 'user_id'` pada riwayat pesanan atau checkout, jalankan `database/migrations/20261202_add_order_user_id.sql` satu kali. Pesanan lama akan tetap tersimpan, tetapi tidak akan otomatis dikaitkan ke akun karena pemiliknya tidak bisa dipastikan.
+7. Jalankan `database/migrations/20261210_order_lifecycle.sql` satu kali untuk menambahkan timestamp status dan event penyelesaian otomatis, lalu `database/migrations/20261210_pickup_complete_on_handover.sql` untuk menyelaraskan penyelesaian pickup pada database lama.
+8. Alur pesanan: `pending` (menunggu verifikasi pembayaran) -> `diproses` (pembayaran diverifikasi). Pickup menjadi `selesai` saat admin menekan **Serahkan**. Delivery menjadi `dikirim` sampai pelanggan mengonfirmasi sudah sampai, atau otomatis menjadi `selesai` setelah 3 hari.
+9. Jangan import ulang seluruh dump ke database yang sudah berisi data.
 
 ### 4. Konfigurasi Database
 Salin `config.database.example.php` menjadi `config.database.php`, lalu sesuaikan host, port, username, password, dan nama database. File `config.database.php` tidak masuk Git.
@@ -80,9 +88,18 @@ return [
 
 ---
 
-## 🔑 Akun Awal
+## 🔑 Akun Awal & Data Demo
 
-Dump database tidak menyertakan akun pengguna atau kata sandi bawaan. Setelah mengimpor database, daftarkan akun pelanggan melalui halaman registrasi. Untuk membuka fitur owner dan admin, buat akun dengan role yang sesuai di tabel `users`; simpan kata sandi sebagai hash dari `password_hash()` PHP, bukan teks biasa. Jangan gunakan kredensial demo yang dibagikan secara publik.
+Dump database tidak menyertakan akun login atau kata sandi bawaan. Daftarkan akun pelanggan melalui halaman registrasi. Akun Owner harus disiapkan terpisah dengan role `owner` dan kata sandi yang disimpan sebagai hash `password_hash()` PHP. Setelah masuk sebagai Owner, buat **satu akun Admin bersama** melalui menu **Kelola Akun Admin**; karyawan menggunakan akun Admin yang sama, bukan akun login masing-masing.
+
+Daftar karyawan demo yang digunakan:
+- Angga
+- Fifi
+- Salwa
+- Aisyah
+- Sofia
+
+Nama-nama tersebut adalah data karyawan demo, bukan username. File `database/kopi_db.sql` tidak menambahkan data karyawan ini secara otomatis. Setelah menyiapkan akun Owner, tambahkan karyawan yang belum ada melalui menu **Jadwal Karyawan**. Atur gaji mereka melalui menu **Data Gaji**. Jangan menyimpan kata sandi atau kredensial login di README maupun Git.
 
 ---
 
@@ -94,6 +111,7 @@ Dump database tidak menyertakan akun pengguna atau kata sandi bawaan. Setelah me
 4. **Isolasi Folder Upload:** Penambahan aturan `.htaccess` di direktori `assets/gambar/` dan `assets/foto/` untuk memblokir eksekusi skrip PHP backdoor.
 5. **Pencegahan Path Traversal & XSS:** Sanitasi parameter `$_GET['file']` pada halaman peninjauan bukti transfer (`admin/lihat_bukti.php`) dengan `basename()` dan `realpath()`.
 6. **Perlindungan Kredensial:** Pemisahan file credential email ke `config_mail.php` yang diabaikan oleh `.gitignore`.
+7. **Isolasi Sesi Portal:** User, Admin, dan Owner memakai cookie sesi berbeda agar sesi login/logout antar-portal tidak saling menimpa. Setelah pembaruan pertama, setiap role perlu login kembali satu kali.
 
 ## Lisensi
 

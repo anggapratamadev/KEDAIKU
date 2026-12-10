@@ -1,11 +1,11 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/session_bootstrap.php';
 require_once __DIR__ . '/../includes/security.php';
 include '../koneksi.php';
 
 // Proteksi Admin
 if (!isset($_SESSION['username']) || $_SESSION['role'] != 'admin') {
-    header("Location: ../user/login.php");
+    header("Location: login.php");
     exit;
 } 
 
@@ -126,7 +126,7 @@ if (isset($_POST['simpan'])) {
             color: #333333;
         }
     </style>
-    <link rel="stylesheet" href="../assets/css/admin-owner-ui.css?v=5">
+    <link rel="stylesheet" href="../assets/css/admin-owner-ui.css?v=8">
 </head>
 
 <body>
@@ -145,7 +145,8 @@ if (isset($_POST['simpan'])) {
                     <li class="nav-item"><a class="nav-link" href="admin.php">Pesanan</a></li>
                     <li class="nav-item"><a class="nav-link active" href="kelola_produk.php">Daftar Produk</a></li>
                     <li class="nav-item"><a class="nav-link" href="gudang.php">Gudang</a></li>
-                    <li class="nav-item"><a class="nav-link text-warning fw-bold" href="../user/logout.php">Logout</a></li>
+                    <li class="nav-item"><a class="nav-link" href="jadwal_absensi.php">Jadwal &amp; Absensi</a></li>
+                    <li class="nav-item"><a class="nav-link text-warning fw-bold" href="logout.php">Logout</a></li>
                 </ul>
             </div>
         </div>
